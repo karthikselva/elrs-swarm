@@ -29,7 +29,8 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
 3. Flash:
 
    ```bash
-   PYTHONPATH=elrs-4.1.0/src/python/external/esptool \n   python elrs-4.1.0/src/python/binary_configurator.py \
+   PYTHONPATH=elrs-4.1.0/src/python/external/esptool \
+   python elrs-4.1.0/src/python/binary_configurator.py \
        --dir fw-4.1.0/firmware \
        --tx --target vantac.tx_2400.lite \
        --flash uart --port COMx \
