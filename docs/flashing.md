@@ -31,7 +31,7 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
    ```bash
    PYTHONPATH=elrs-4.1.0/src/python/external/esptool \
    python elrs-4.1.0/src/python/binary_configurator.py \
-       --dir fw-4.1.0/firmware \
+       --dir fw-4.1.0/firmware --auto-wifi 60 \
        --tx --target vantac.tx_2400.lite \
        --flash uart --port COMx \
        --phrase "your binding phrase"
@@ -66,7 +66,7 @@ Stay connected to `ExpressLRS RX`. The PC has no internet while it's on the hots
 ```bash
 PYTHONPATH=elrs-4.1.0/src/python/external/esptool \
 python elrs-4.1.0/src/python/binary_configurator.py \
-    --dir fw-4.1.0/firmware \
+    --dir fw-4.1.0/firmware --auto-wifi 60 \
     --target <vendor>.rx_2400.<device> \
     --flash wifi --port 10.0.0.1
 ```
