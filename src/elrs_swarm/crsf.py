@@ -240,13 +240,20 @@ class FlightMode:
     mode: str
 
 
+def _rssi(raw: int) -> int:
+    """RSSI byte to dBm. The CRSF spec sends dBm * -1 (53 = -53 dBm); ELRS sends the
+    negative dBm as a signed byte (203 = -53 dBm). Values >= 128 are the ELRS form."""
+    return raw - 256 if raw >= 128 else -raw
+
+
 def decode(frame: Frame):
     """Decode a telemetry frame into a dataclass, or return None if unknown."""
     p = frame.payload
     t = frame.type
     if t == TYPE_LINK_STATISTICS and len(p) >= 10:
         v = struct.unpack("<BBBbBBBBBb", p[:10])
-        return LinkStatistics(-v[0], -v[1], v[2], v[3], v[4], v[5], v[6], -v[7], v[8], v[9])
+        return LinkStatistics(_rssi(v[0]), _rssi(v[1]), v[2], v[3], v[4], v[5], v[6],
+                              _rssi(v[7]), v[8], v[9])
     if t == TYPE_BATTERY and len(p) >= 8:
         volt, cur = struct.unpack(">hh", p[:4])
         cap = int.from_bytes(p[4:7], "big")

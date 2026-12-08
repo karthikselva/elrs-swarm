@@ -84,6 +84,9 @@ PAGE = r"""<!DOCTYPE html>
   <section class="card">
     <h2>Link</h2>
     <div class="stats" id="stats"></div>
+    <div class="stats" id="stats2" style="margin-top:10px"></div>
+    <div class="inline" style="margin-top:10px"><button id="start">Start radio link</button>
+      <span class="muted small">Over USB the TX waits for a handset after it boots; this starts it (sends a bind command, which a bound receiver ignores).</span></div>
     <div id="flags" style="margin-top:8px"></div>
   </section>
 
@@ -276,15 +279,26 @@ function render() {
 
   const st = s.status, t = s.telemetry;
   const stat = (v, l) => el('div', {class: 'stat'}, el('b', {text: v}), el('span', {text: l}));
+  const fresh = t.age != null && t.age < 1.5;
+  const linked = fresh && t.lq > 0;
+  const v = (x, unit = '') => fresh && x != null ? x + unit : '–';
   $('#stats').replaceChildren(
-    stat(s.frames ? s.frames.sent : '–', 'frames sent'),
-    stat(s.frames ? s.frames.received : '–', 'frames received'),
-    stat(st ? (st.connected ? 'linked' : 'no link') : '–', 'receiver link'),
-    stat(t.rssi != null ? t.rssi + ' dBm' : '–', 'RSSI'),
-    stat(t.lq != null ? t.lq + ' %' : '–', 'link quality'));
+    stat(s.connected ? (linked ? 'linked' : fresh ? 'no link' : 'no telemetry') : '–', 'receiver link'),
+    stat(v(t.lq, ' %'), 'uplink LQ'),
+    stat(v(t.rssi, ' dBm'), 'uplink RSSI'),
+    stat(v(t.snr, ' dB'), 'uplink SNR'),
+    stat(v(t.dl_lq, ' %'), 'downlink LQ'),
+    stat(v(t.dl_rssi, ' dBm'), 'downlink RSSI'));
+  $('#stats2').replaceChildren(
+    stat(v(t.mode), 'flight mode'),
+    stat(v(t.volt != null ? t.volt.toFixed(1) : null, ' V'), 'battery'),
+    stat(fresh && t.roll != null ? `${t.roll}° / ${t.pitch}° / ${t.yaw}°` : '–', 'roll / pitch / yaw'),
+    stat(s.frames ? s.frames.received : '–', 'frames received'));
+  $('#start').disabled = !s.connected;
   if (st && st.message) $('#flags').replaceChildren(el('span', {class: 'pill warn', text: st.message}));
-  else if (s.connected && !s.devices.some(d => !d.blind)) $('#flags').replaceChildren(el('span', {class: 'muted small',
-      text: 'No replies on this port: link status and telemetry need the bay-pin connection. Check the receiver LED (solid = linked).'}));
+  else if (s.connected && !fresh) $('#flags').replaceChildren(el('span', {class: 'muted small',
+      text: 'No telemetry. Over USB the TX must have backpack telemetry on (see docs/faq.md) and its radio started (Start radio link).'}));
+  else $('#flags').replaceChildren();
 
   renderChannels(s);
   if (!editing) $('#devices').replaceChildren(...s.devices.map(renderDevice));
@@ -297,6 +311,7 @@ $('#connect').onclick = () => state && state.connected ? post('disconnect')
   : post('connect', {port: $('#port').value, baud: +$('#baud').value, via: $('#via').value});
 $('#refresh').onclick = () => post('refresh');
 $('#bind').onclick = () => post('bind');
+$('#start').onclick = () => post('start');
 buildChannels();
 poll(); setInterval(poll, 400);
 </script>

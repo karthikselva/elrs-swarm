@@ -95,3 +95,12 @@ def test_drone_channels_and_arm_safety():
     d.kill()
     assert link.channels[4] == crsf.CH_MIN
     assert link.channels[0] == crsf.CH_MID
+
+
+def test_linkstats_rssi_both_encodings():
+    # ELRS: negative dBm as signed byte (203 = -53); spec: dBm * -1 (53 = -53)
+    for raw in (203, 53):
+        payload = bytes([raw, 0, 100, 10, 0, 4, 1, raw, 99, 9])
+        frame = crsf.Frame(crsf.ADDR_RADIO, crsf.TYPE_LINK_STATISTICS, payload)
+        ls = crsf.decode(frame)
+        assert ls.uplink_rssi_1 == -53 and ls.downlink_rssi == -53

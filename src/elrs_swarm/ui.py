@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import threading
 import time
 import webbrowser
@@ -243,6 +244,13 @@ class Controller:
         self.say("The module doesn't answer here, so settings come from the known tables for "
                  "ELRS 4.1.0 and are written blind (applied, but not read back). Values shown "
                  "are the ones this page last sent.")
+        if self.via == "usb":
+            # With no handset on the bay pin the TX sits in 'no handset' mode and
+            # doesn't transmit. Finishing a bind starts it (ExitBindingMode ->
+            # UARTconnected); an already-bound receiver ignores the bind packets.
+            client.bind()
+            self.say("Started the TX radio with a bind command (needed on USB: there's no "
+                     "handset to start it). A bound receiver ignores it and links in ~2 s.")
         for addr, (name, table) in CATALOGS.items():
             sent = self.sent.get(name, {})
             params = {}
@@ -344,10 +352,20 @@ class Controller:
         link = self.link
         tele = {}
         if link:
-            ls = link.telemetry.get(crsf.LinkStatistics)
-            if ls:
-                tele = {"rssi": ls.uplink_rssi_1, "lq": ls.uplink_link_quality,
-                        "snr": ls.uplink_snr, "age": round(link.telemetry_age, 1)}
+            t = link.telemetry
+            tele["age"] = None if link.telemetry_age == float("inf") else round(link.telemetry_age, 1)
+            tele["msp"] = link.msp_telemetry
+            if ls := t.get(crsf.LinkStatistics):
+                tele.update(rssi=ls.uplink_rssi_1, lq=ls.uplink_link_quality, snr=ls.uplink_snr,
+                            dl_rssi=ls.downlink_rssi, dl_lq=ls.downlink_link_quality,
+                            dl_snr=ls.downlink_snr)
+            if b := t.get(crsf.Battery):
+                tele.update(volt=b.voltage, amp=b.current, mah=b.capacity)
+            if fm := t.get(crsf.FlightMode):
+                tele["mode"] = fm.mode
+            if a := t.get(crsf.Attitude):
+                tele.update(roll=round(math.degrees(a.roll)), pitch=round(math.degrees(a.pitch)),
+                            yaw=round(math.degrees(a.yaw)))
         ports = list(list_ports.comports())
         return {
             "ports": [{"device": p.device, "description": p.description} for p in ports],
@@ -386,6 +404,9 @@ class Controller:
             self.submit("Running command", self._command, int(body["device"]), int(body["id"]), step)
         elif action == "bind":
             self.submit("Binding", self._bind)
+        elif action == "start":
+            self.client.bind()
+            self.say("Sent start (bind command) to the TX radio")
         elif action == "channels":
             self.set_channels(body["values"])
         elif action == "arm":

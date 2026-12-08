@@ -22,13 +22,15 @@ Product page: [Quadkart listing](https://www.quadkart.in/frsky-vantac-2-4ghz-exp
 | ELRS target | `Vantac Lite 2.4GHz TX` (vendor `vantac`, `tx_2400/lite`); firmware image `Unified_ESP32_2400_TX`; hardware layout `Vantac Lite.json` |
 | Upload methods | `uart` (USB-C) or `wifi` |
 | Firmware on arrival | Unknown and probably old: the module has been in storage. Record the version here after flashing. |
-| Firmware now | **ExpressLRS 4.1.0**, FCC, flashed 2026-12-08 over USB-C (shows up as a CH340 on COM4), no binding phrase set yet. **Auto-WiFi is off** (flashed without `--auto-wifi`). Re-flash over USB with `--auto-wifi 60`. See [flashing.md](flashing.md) |
+| Config (2026-12-08) | Read over WiFi (`/config?export=1`): UID from MAC address (no phrase), max power index 2 (50 mW), model 0 packet-rate 4, telemetry-ratio 5, switch-mode 1. **Backpack telemetry turned on** (`telemetry-mode: 1`) so telemetry reaches USB (see [faq.md](faq.md#why-couldnt-we-read-telemetry-from-the-receiver-and-how-did-we-fix-it)) |
+| Firmware now | **ExpressLRS 4.1.0** (confirmed by its web page, commit a9d4a9), FCC, flashed 2026-12-08 over USB-C (shows up as a CH340 on COM4), no binding phrase set yet. **Auto-WiFi is off** (flashed without `--auto-wifi`). Re-flash over USB with `--auto-wifi 60`. See [flashing.md](flashing.md) |
 
 Notes:
 
 - 250 mW is enough for this project. Use 25–100 mW for bench tests.
 - The listing gives the module's specs but not the pin order for its Lite-bay connector. Before wiring it to the USB-UART adapter, find GND, VBAT and the CRSF signal pin with a multimeter: GND has continuity with the USB-C shell. The wiring in [hardware.md](hardware.md) (1 kΩ resistor on adapter TX, half-duplex CRSF) still applies. Only the connector is different.
-- **USB-C carries CRSF, one way.** The module reads CRSF from its USB port at **460800 baud**, so the PC can send it commands with no adapter. **Frames must start with `0xC8`**, not `0xEE`: frames starting `0xEE` are silently dropped (see [faq.md](faq.md#why-didnt-bind-work-at-first)). It never answers over USB, so `elrs-swarm ui --via usb` can **bind** but can't read settings. To read and change settings, use the CRSF pin on the Lite-bay connector through a USB-UART adapter (`--via bay`).
+- **Telemetry over USB:** works through backpack telemetry (MSP-wrapped CRSF), now turned on. On the bench: uplink LQ 100 %, RSSI about -45 dBm, SNR about 11 dB.
+- **USB-C carries CRSF in, but no CRSF out.** The module reads CRSF from its USB port at **460800 baud**, so the PC can send it commands with no adapter. **Frames must start with `0xC8`**, not `0xEE`: frames starting `0xEE` are silently dropped (see [faq.md](faq.md#why-didnt-bind-work-at-first)). It never answers over USB, so `elrs-swarm ui --via usb` can **bind** but can't read settings. To read and change settings, use the CRSF pin on the Lite-bay connector through a USB-UART adapter (`--via bay`).
 - LED (4.1.0): one orange blink, then a 1 s pause = no handset on the bay pin (normal on USB alone). It **doesn't change while binding**: only receivers show a bind pattern. Fast blink = radio failed.
 - The receiver on the drone must also run ELRS **4.x**. A 4.x TX does not link with a 3.x receiver.
 

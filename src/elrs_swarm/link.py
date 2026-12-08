@@ -18,7 +18,7 @@ from typing import Callable, Sequence
 
 import serial
 
-from . import crsf
+from . import crsf, msp
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +51,11 @@ class TxLink:
         self._serial: serial.Serial | None = None
         self._threads: list[threading.Thread] = []
         self._parser = crsf.FrameParser()
+        # Telemetry copied to the backpack port as MSP (see msp.py): on modules
+        # whose USB is the backpack port, that's how telemetry reaches us.
+        self._msp = msp.MspParser()
+        self._tlm_parser = crsf.FrameParser()
+        self.msp_telemetry = False  # True once telemetry has arrived wrapped in MSP
         self.frames_sent = 0
         self.frames_received = 0
         self.last_telemetry_time = 0.0
@@ -160,9 +165,18 @@ class TxLink:
                 break
             if not data:
                 continue
-            for frame in self._parser.feed(data):
-                if frame.address == crsf.ADDR_TX_MODULE:
-                    continue  # our own frame echoed on the half-duplex wire
+            frames = [f for f in self._parser.feed(data) if f.address != crsf.ADDR_TX_MODULE]
+            wrapped = []
+            for function, payload in self._msp.feed(data):
+                if function == msp.MSP_ELRS_BACKPACK_CRSF_TLM:
+                    wrapped.extend(self._tlm_parser.feed(payload))
+            if wrapped:
+                self.msp_telemetry = True
+            if self.msp_telemetry:
+                # The CRSF frame inside each MSP packet also parses as a bare frame;
+                # once MSP telemetry is flowing, take frames only from MSP.
+                frames = wrapped
+            for frame in frames:  # (0xEE frames are our own, echoed on the half-duplex wire)
                 self.frames_received += 1
                 self.last_telemetry_time = time.monotonic()
                 for fn in list(self._listeners):

@@ -43,6 +43,30 @@ Changing the first byte to `0xC8` fixed it. The CRC doesn't cover the first byte
 
 On the Vantac Lite, USB and the debug/backpack port share UART0. In 4.1.0, `TXUSBConnector::forwardMessage` only writes replies to USB when those ports are separate, so this module **never answers over USB**. Commands that need no reply work (Bind). Anything that reads back doesn't: the device ping, parameter reads, the link status. To read and change settings, connect a USB-UART adapter to the CRSF pin on the module's bay connector and use `elrs-swarm ui --via bay` (400000 baud, frames start `0xEE`).
 
+## Why couldn't we read telemetry from the receiver, and how did we fix it?
+
+The receiver was sending telemetry, and the TX received it. The TX sends received telemetry to all its connections: the bay pin, where a handset would read it, and USB. On the Vantac Lite, **USB output is switched off** because USB shares UART0 with the backpack/debug port (`TXUSBConnector::forwardMessage`).
+
+But the TX also **copies every telemetry frame, plus its own link statistics (~every 240 ms), to the backpack port as MSP v2 packets** (function `0x11`, `MSP_ELRS_BACKPACK_CRSF_TLM`, payload = the whole CRSF frame). It only does this when backpack telemetry is on (`sendCRSFTelemetryToBackpack` in `devBackpack.cpp`). On this module the backpack port *is* USB-C. So:
+
+1. Send the TX **Enable WiFi** over USB: setting 16, CLICK then CONFIRM, as `0xC8`-led frames. Hotspot `ExpressLRS TX`, password `expresslrs`.
+2. Join it. `GET http://10.0.0.1/config?export=1` shows the whole config. On a TX, settings are changed through **`/import`**, not `/config`, which only handles buttons. We turned backpack telemetry on with:
+   ```
+   curl -H "Content-Type: application/json" -d '{"backpack":{"telemetry-mode":1}}' http://10.0.0.1/import
+   ```
+   then `POST /reboot`. The setting is saved on the TX, so this is a one-time step.
+3. `TxLink` unwraps the MSP packets (`src/elrs_swarm/msp.py`) and decodes link statistics, flight mode, attitude, battery and GPS as usual.
+
+Windows may drop the hotspot after a few seconds because it has no internet. Reconnect with `netsh wlan connect name="ExpressLRS TX"`.
+
+## Why is there no link after the TX module reboots?
+
+With no handset on the bay pin, the TX boots into "no handset" mode (`noCrossfire`). In that mode it doesn't transmit, and its main loop skips link statistics and telemetry. RC frames over USB don't count as a handset. What does start it: a **bind command**. When binding finishes, `ExitBindingMode()` calls `UARTconnected()` and the TX starts transmitting. A receiver that's already bound ignores the bind packets, so the link comes up in about 2 s. `elrs-swarm ui --via usb` does this automatically on connect, and has a **Start radio link** button.
+
+## Why did RSSI show -203 dBm?
+
+The CRSF spec sends RSSI as dBm × -1 (53 means -53 dBm). ELRS instead sends the negative dBm as a signed byte (203 means -53 dBm). The decoder handles both (`crsf._rssi`).
+
 ## How can the UI change settings if the module never answers?
 
 ELRS numbers its settings in the order the firmware registers them. That order is fixed for a given firmware version and hardware layout, so we worked the IDs out from the 4.1.0 source for the Vantac Lite TX and the BetaFPV Lite RX (`src/elrs_swarm/catalog.py`). For example, Packet Rate = 1, Max Power = 7, Enable Rx WiFi = 17, Bind = 19 on the TX. A write is a PARAMETER_WRITE frame to that ID. The module applies it but can't confirm it, so the UI shows what it last sent. Writes addressed to the receiver (`0xEC`) are forwarded by the TX over the air. **The tables are only right for 4.1.0 on these two targets.** For other firmware or hardware, re-derive them, or use the bay-pin connection, where everything is read live.
