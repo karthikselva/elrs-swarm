@@ -20,7 +20,7 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
    git clone --depth 1 --branch 4.1.0 https://github.com/ExpressLRS/ExpressLRS.git elrs-4.1.0
    # Prebuilt images: commit a9d4a9cb5b5687c4c9d7e9e7fbdf44ad93651da6 (from https://artifactory.expresslrs.org/ExpressLRS/index.json)
    curl -LO https://artifactory.expresslrs.org/ExpressLRS/a9d4a9cb5b5687c4c9d7e9e7fbdf44ad93651da6/firmware.zip
-   unzip firmware.zip -d fw-4.1.0
+   unzip firmware.zip -d fw-4.1.0      # unpacks to fw-4.1.0/firmware/{FCC,LBT,hardware}
    pip install pyserial esptool jmespath
    ```
 
@@ -30,7 +30,7 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
 
    ```bash
    python elrs-4.1.0/src/python/binary_configurator.py \
-       --dir fw-4.1.0 \
+       --dir fw-4.1.0/firmware \
        --tx --target vantac.tx_2400.lite \
        --flash uart --port COMx \
        --phrase "your binding phrase"
