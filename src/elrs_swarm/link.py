@@ -3,11 +3,15 @@
 Wiring (see docs/hardware.md): a USB-UART adapter (or microcontroller bridge)
 talks CRSF to the module's JR-bay / external-module pin 5, which is a single
 half-duplex wire. The PC hears its own frames echoed back; those are dropped.
+
+Some ESP32 modules also accept CRSF on their own USB port (e.g. Vantac Lite at
+460800 baud), but may not answer there; see docs/modules.md.
 """
 
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 import time
 from typing import Callable, Sequence
@@ -49,11 +53,20 @@ class TxLink:
         self.frames_received = 0
         self.last_telemetry_time = 0.0
         self.telemetry: dict[type, object] = {}
+        self._outbox: queue.Queue[bytes] = queue.Queue()
+        self._listeners: list[Callable[[crsf.Frame], None]] = []
 
     # -- lifecycle ---------------------------------------------------------
 
     def open(self) -> "TxLink":
-        self._serial = serial.Serial(self.port, self.baud, timeout=0.01, write_timeout=0.1)
+        # Keep DTR/RTS low: on ESP32 modules with a USB-serial chip they drive
+        # EN/IO0, and pyserial's default (asserted) resets the module.
+        ser = serial.Serial()
+        ser.port, ser.baudrate = self.port, self.baud
+        ser.timeout, ser.write_timeout = 0.01, 0.1
+        ser.dtr = ser.rts = False
+        ser.open()
+        self._serial = ser
         self._stop.clear()
         self._threads = [
             threading.Thread(target=self._tx_loop, name=f"crsf-tx-{self.port}", daemon=True),
@@ -90,6 +103,20 @@ class TxLink:
         with self._lock:
             return list(self._channels)
 
+    # -- other frames ------------------------------------------------------
+
+    def send(self, frame: bytes) -> None:
+        """Queue a frame to go out between RC frames (one per RC period)."""
+        self._outbox.put(frame)
+
+    def add_listener(self, fn: Callable[[crsf.Frame], None]) -> None:
+        """Call fn(frame) for every frame received from the module."""
+        self._listeners.append(fn)
+
+    def remove_listener(self, fn: Callable[[crsf.Frame], None]) -> None:
+        if fn in self._listeners:
+            self._listeners.remove(fn)
+
     @property
     def telemetry_age(self) -> float:
         """Seconds since the last telemetry frame (inf if none yet)."""
@@ -106,6 +133,10 @@ class TxLink:
             try:
                 self._serial.write(frame)
                 self.frames_sent += 1
+                try:
+                    self._serial.write(self._outbox.get_nowait())
+                except queue.Empty:
+                    pass
             except serial.SerialException as e:
                 log.error("write failed: %s", e)
                 self._stop.set()
@@ -132,6 +163,11 @@ class TxLink:
                     continue  # our own frame echoed on the half-duplex wire
                 self.frames_received += 1
                 self.last_telemetry_time = time.monotonic()
+                for fn in list(self._listeners):
+                    try:
+                        fn(frame)
+                    except Exception:  # a bad listener must not kill the link
+                        log.exception("frame listener failed")
                 decoded = crsf.decode(frame)
                 if decoded is None:
                     continue

@@ -77,6 +77,48 @@ def build_frame(frame_type: int, payload: bytes, address: int = ADDR_TX_MODULE) 
     return frame
 
 
+# --- Extended frames (device ping, parameters, commands) -------------------
+#
+# Frame types 0x28 and up carry a destination and origin address before the
+# payload:  [sync] [len] [type] [dest] [orig] [payload ...] [crc8]
+
+TYPE_DEVICE_PING = 0x28
+TYPE_DEVICE_INFO = 0x29
+TYPE_PARAMETER_SETTINGS_ENTRY = 0x2B
+TYPE_PARAMETER_READ = 0x2C
+TYPE_PARAMETER_WRITE = 0x2D
+TYPE_ELRS_STATUS = 0x2E  # ELRS-specific reply to a write of parameter 0
+TYPE_COMMAND = 0x32
+
+COMMAND_SUBCMD_RX = 0x10
+COMMAND_SUBCMD_RX_BIND = 0x01
+
+
+def crc8_ba(data: bytes) -> int:
+    """CRC-8 with poly 0xBA, used for the inner CRC of CRSF command frames."""
+    crc = 0
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0xBA) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+
+def build_ext_frame(frame_type: int, dest: int, orig: int, payload: bytes = b"",
+                    address: int = ADDR_TX_MODULE) -> bytes:
+    return build_frame(frame_type, bytes([dest, orig]) + payload, address)
+
+
+def device_ping_frame(orig: int = ADDR_RADIO) -> bytes:
+    return build_ext_frame(TYPE_DEVICE_PING, ADDR_BROADCAST, orig)
+
+
+def bind_command_frame(dest: int = ADDR_TX_MODULE, orig: int = ADDR_RADIO) -> bytes:
+    """CRSF 'enter bind mode' command, as EdgeTX sends it to an ELRS TX module."""
+    body = bytes([TYPE_COMMAND, dest, orig, COMMAND_SUBCMD_RX, COMMAND_SUBCMD_RX_BIND])
+    return build_frame(TYPE_COMMAND, body[1:] + bytes([crc8_ba(body)]))
+
+
 def pack_channels(channels: Sequence[int]) -> bytes:
     """Pack 16 channels of 11 bits each, LSB first, into 22 bytes."""
     if len(channels) != NUM_CHANNELS:

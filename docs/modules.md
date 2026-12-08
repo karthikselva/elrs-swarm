@@ -28,6 +28,8 @@ Notes:
 
 - 250 mW is enough for this project. Use 25–100 mW for bench tests.
 - The listing gives the module's specs but not the pin order for its Lite-bay connector. Before wiring it to the USB-UART adapter, find GND, VBAT and the CRSF signal pin with a multimeter: GND has continuity with the USB-C shell. The wiring in [hardware.md](hardware.md) (1 kΩ resistor on adapter TX, half-duplex CRSF) still applies. Only the connector is different.
+- **USB-C carries CRSF, one way.** The module reads CRSF from its USB port at **460800 baud** (UART0 is shared between USB and the debug/backpack port), so the PC can send it frames over USB alone, with no adapter. But it never answers there: in 4.1.0, `TXUSBConnector::forwardMessage` only writes replies when USB and the backpack port are separate. So over USB, `elrs-swarm ui` can **bind** (the LED switches to a double blink) but can't read settings. To read and change settings, use the CRSF pin on the Lite-bay connector through a USB-UART adapter, or the module's WiFi page.
+- LED (4.1.0): one blink, then a 1 s pause = no handset on the bay pin (normal on USB alone). Double blink = binding. Fast blink = radio failed.
 - The receiver on the drone must also run ELRS **4.x**. A 4.x TX does not link with a 3.x receiver.
 
 # Receivers

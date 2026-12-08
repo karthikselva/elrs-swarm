@@ -3,6 +3,7 @@
     elrs-swarm ports
     elrs-swarm monitor --port COM5
     elrs-swarm bench --port COM5 --channel 1
+    elrs-swarm ui [--port COM4 --baud 460800]
 """
 
 from __future__ import annotations
@@ -84,6 +85,12 @@ def cmd_bench(args) -> None:
             print()
 
 
+def cmd_ui(args) -> None:
+    """Web page to configure the TX module (and a linked receiver), with a Bind button."""
+    from .ui import serve
+    serve(args.port, args.baud, args.http_port, open_browser=not args.no_browser)
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="elrs-swarm", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -106,6 +113,14 @@ def main(argv=None) -> None:
     p.add_argument("--channel", type=int, default=1, help="1-16 (not 5)")
     p.add_argument("--period", type=float, default=4.0, help="sweep period in seconds")
     p.set_defaults(func=cmd_bench)
+
+    p = sub.add_parser("ui", help="web page to configure the TX module and bind")
+    p.add_argument("--port", help="serial port to open at start (or pick it in the page)")
+    p.add_argument("--baud", type=int, default=460800,
+                   help="460800 for a module's own USB port, 400000 for the bay pin via an adapter")
+    p.add_argument("--http-port", type=int, default=8765)
+    p.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
+    p.set_defaults(func=cmd_ui)
 
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,

@@ -17,7 +17,14 @@ pytest
 elrs-swarm ports                              # find the adapter's port
 elrs-swarm monitor --port COM5                # disarmed, centre sticks, prints telemetry (RSSI, LQ, battery, mode)
 elrs-swarm bench --port COM5 --channel 1      # sweeps CH1 while disarmed: watch Betaflight's Receiver tab
+elrs-swarm ui --port COM4 --baud 460800       # web page: module settings + Bind button
 ```
+
+### Module UI
+
+`elrs-swarm ui` opens a local page (http://127.0.0.1:8765) that does what the ExpressLRS Lua script does on a handset: it pings the module, reads every setting (packet rate, telemetry ratio, power, switch mode, model match, WiFi...) with the CRSF parameter protocol and shows them as a form. A linked receiver shows up too. The **Bind** button sends the CRSF bind command. While connected, the page streams safe channels (throttle low, CH5/arm low).
+
+Some modules accept CRSF on their own USB port but don't reply there (the Vantac Lite: see [docs/modules.md](docs/modules.md)). Over that port, Bind works but the settings list stays empty. Wire the bay's CRSF pin through a USB-UART adapter ([docs/hardware.md](docs/hardware.md)) to read and change settings.
 
 Wiring and module setup: [docs/hardware.md](docs/hardware.md). Our modules: [docs/modules.md](docs/modules.md). Updating firmware: [docs/flashing.md](docs/flashing.md).
 
@@ -43,7 +50,9 @@ with TxLink("COM5") as link:          # 400000 baud, 250 Hz by default
 | `src/elrs_swarm/crsf.py` | CRSF frames: CRC8, 16×11-bit channel packing, stream parser, telemetry decoders |
 | `src/elrs_swarm/link.py` | `TxLink`: one serial port to one TX module, a 250 Hz send thread and a telemetry receive thread |
 | `src/elrs_swarm/drone.py` | `Drone`: AETR sticks plus arm on AUX1 (CH5), with an arming safety check |
-| `src/elrs_swarm/cli.py` | `elrs-swarm` command: `ports`, `monitor`, `bench` |
+| `src/elrs_swarm/params.py` | CRSF parameter protocol: device ping, read/write settings, commands, bind |
+| `src/elrs_swarm/ui.py` | `elrs-swarm ui`: local web page to configure a module and bind |
+| `src/elrs_swarm/cli.py` | `elrs-swarm` command: `ports`, `monitor`, `bench`, `ui` |
 | `tests/` | Protocol and drone-logic tests (no hardware needed) |
 
 ## Safety
