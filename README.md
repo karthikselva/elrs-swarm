@@ -22,6 +22,14 @@ elrs-swarm ui --port COM4 --baud 460800       # web page: module settings + Bind
 
 ### Module UI
 
+![ELRS control page: bind, link telemetry, channels, TX and receiver settings](docs/images/ui-full-light.png)
+
+| Bind and live link telemetry | Channel simulator |
+|---|---|
+| ![Bind and link](docs/images/ui-bind-link.png) | ![Channels](docs/images/ui-channels.png) |
+
+TX module and receiver settings: [docs/images/ui-settings.png](docs/images/ui-settings.png). Dark mode: [docs/images/ui-full-dark.png](docs/images/ui-full-dark.png).
+
 `elrs-swarm ui` opens a local page (http://127.0.0.1:8765) with:
 
 - **Settings for the TX module and the receiver.** If the module answers, every setting the ExpressLRS Lua script shows is read live with the CRSF parameter protocol (packet rate, telemetry ratio, power, switch mode, model match, VTX admin, WiFi, receiver protocol, bind storage...). If it doesn't answer (the Vantac Lite over USB), the page uses known parameter tables for ELRS 4.1.0 (`catalog.py`) and writes changes blind: they're applied but can't be read back, so the page shows the values it last sent (saved in `~/.elrs-swarm/sent-settings.json`). Receiver settings go through the TX over the air, so the receiver must be bound and powered.
