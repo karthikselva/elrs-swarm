@@ -22,7 +22,7 @@ Product page: [Quadkart listing](https://www.quadkart.in/frsky-vantac-2-4ghz-exp
 | ELRS target | `Vantac Lite 2.4GHz TX` (vendor `vantac`, `tx_2400/lite`); firmware image `Unified_ESP32_2400_TX`; hardware layout `Vantac Lite.json` |
 | Upload methods | `uart` (USB-C) or `wifi` |
 | Firmware on arrival | Unknown and probably old: the module has been in storage. Record the version here after flashing. |
-| Firmware now | **ExpressLRS 4.1.0**, FCC, flashed 2026-12-08 over USB-C (shows up as a CH340 on COM4), no binding phrase set yet (see [flashing.md](flashing.md)) |
+| Firmware now | **ExpressLRS 4.1.0**, FCC, flashed 2026-12-08 over USB-C (shows up as a CH340 on COM4), no binding phrase set yet. **Auto-WiFi is off** (flashed without `--auto-wifi`). Re-flash over USB with `--auto-wifi 60`. See [flashing.md](flashing.md) |
 
 Notes:
 
@@ -43,6 +43,6 @@ Product page: [betafpv.com: ELRS Lite Receiver](https://betafpv.com/products/elr
 | MCU | ESP8285 (no USB port on the receiver) |
 | ELRS target | `BETAFPV 2.4GHz Lite RX` (`betafpv.rx_2400.lite`); firmware image `Unified_ESP8285_2400_RX`; hardware layout `Generic 2400.json`. The 4.1.0 target list has a single Lite RX entry, so we assume it covers both antenna versions (flat and ceramic). |
 | Upload methods | `wifi` (gzipped image, `firmware.bin.gz`), `betaflight` passthrough, `uart` |
-| Firmware on arrival | Unknown. Check on the WiFi page (see [flashing.md](flashing.md#receiver-check-the-version-and-flash-over-wifi)) |
-| Firmware now | Not flashed yet. Target: **ExpressLRS 4.1.0**, no binding phrase, to match the Vantac TX |
+| Firmware on arrival | **3.0.1 (2470fc)**, reported as target `DIY_2400_RX_ESP8285_SX1280` (the old name for this receiver) |
+| Firmware now | **ExpressLRS 4.1.0** flashed over WiFi on 2026-12-08 (upload succeeded, version not read back yet). No binding phrase. **Auto-WiFi is off** (flashed without `--auto-wifi`), so the hotspot won't start by itself. Re-flash with `--auto-wifi 60` through Betaflight passthrough. |
 

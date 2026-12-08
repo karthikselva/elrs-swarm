@@ -37,7 +37,7 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
        --phrase "your binding phrase"
    ```
 
-   `--target` is `vendor.band.device` from `hardware/targets.json` in the firmware bundle. Leave it out to pick from a menu. The script `cd`s into `--dir` and reads `FCC/` or `LBT/` from there, so don't also pass `--fdir`. `PYTHONPATH` makes the script use its bundled esptool. If a pip-installed esptool (5.x) is found first, it fails with `ImportError: cannot import name 'make_image'`. If the bootloader won't start, hold the module's boot button while plugging in USB.
+   `--target` is `vendor.band.device` from `hardware/targets.json` in the firmware bundle. Leave it out to pick from a menu. The script `cd`s into `--dir` and reads `FCC/` or `LBT/` from there, so don't also pass `--fdir`. `PYTHONPATH` makes the script use its bundled esptool. If a pip-installed esptool (5.x) is found first, it fails with `ImportError: cannot import name 'make_image'`. **Always pass `--auto-wifi 60`.** Without it, 4.x firmware never starts WiFi by itself (an unset `wifi-on-interval` means off). The GUI Configurator sets 60 s by default, but this script doesn't. If the bootloader won't start, hold the module's boot button while plugging in USB.
 
 4. Check: esptool should end with `Hash of data verified.` On reboot, the serial log at 115200 baud says `/littlefs/options.json does not exist` the first time. That's normal and isn't an error. To see the version, power the module and open its WiFi page (SSID `ExpressLRS TX`, http://10.0.0.1). The page shows the version, and the target should read Vantac Lite. Record the version in [modules.md](modules.md).
 
@@ -72,6 +72,7 @@ python elrs-4.1.0/src/python/binary_configurator.py \
 ```
 
 - Leave out `--tx`: that tells the script it's a receiver.
+- Keep `--auto-wifi 60`. Without it the receiver never starts its hotspot again, and the next update has to go through Betaflight passthrough.
 - Our BetaFPV Lite RX: `--target betafpv.rx_2400.lite`.
 - Find `<vendor>.rx_2400.<device>` by matching the page's target name against `product_name` in `fw-4.1.0/firmware/hardware/targets.json`, or leave out `--target` to pick from a menu.
 - Add `--phrase "..."` only if the TX has the same phrase. Our Vantac TX has none yet, so bind with the button or Lua.
