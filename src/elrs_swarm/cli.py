@@ -88,7 +88,7 @@ def cmd_bench(args) -> None:
 def cmd_ui(args) -> None:
     """Web page to configure the TX module (and a linked receiver), with a Bind button."""
     from .ui import serve
-    serve(args.port, args.baud, args.http_port, open_browser=not args.no_browser)
+    serve(args.port, args.baud, args.http_port, open_browser=not args.no_browser, via=args.via)
 
 
 def main(argv=None) -> None:
@@ -116,8 +116,11 @@ def main(argv=None) -> None:
 
     p = sub.add_parser("ui", help="web page to configure the TX module and bind")
     p.add_argument("--port", help="serial port to open at start (or pick it in the page)")
-    p.add_argument("--baud", type=int, default=460800,
-                   help="460800 for a module's own USB port, 400000 for the bay pin via an adapter")
+    p.add_argument("--via", choices=["usb", "bay"], default="usb",
+                   help="usb: the module's own USB port (frames start 0xC8); "
+                        "bay: the bay CRSF pin through a USB-UART adapter (frames start 0xEE)")
+    p.add_argument("--baud", type=int, default=None,
+                   help="default 460800 for usb, 400000 for bay")
     p.add_argument("--http-port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
     p.set_defaults(func=cmd_ui)

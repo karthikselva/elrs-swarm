@@ -152,3 +152,11 @@ def test_client_read_times_out():
     c = params.ParamClient(silent, timeout=0.05, retries=1)
     with pytest.raises(params.ParamError):
         c.read(0xEE, 1)
+
+
+def test_with_sync_keeps_crc_valid():
+    f = crsf.bind_command_frame()
+    usb = crsf.with_sync(f, crsf.SYNC_USB)
+    assert usb[0] == 0xC8 and usb[1:] == f[1:]
+    parsed = list(crsf.FrameParser().feed(usb))
+    assert parsed and parsed[0].type == crsf.TYPE_COMMAND

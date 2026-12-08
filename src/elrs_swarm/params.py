@@ -339,7 +339,8 @@ class ParamClient:
     def bind(self) -> None:
         """Put the TX module in bind mode with the CRSF bind command.
 
-        Works even where the module can't answer (e.g. Vantac Lite over USB):
-        its LED switches to a double blink.
+        Works even where the module can't answer (e.g. Vantac Lite over USB).
+        The TX LED doesn't change (4.1.0 only shows a bind pattern on
+        receivers); a receiver in bind mode goes solid when it binds.
         """
         self.link.send(crsf.bind_command_frame(crsf.ADDR_TX_MODULE, self.handset))

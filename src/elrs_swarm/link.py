@@ -38,11 +38,13 @@ class TxLink:
         baud: int = DEFAULT_BAUD,
         rate_hz: float = DEFAULT_RATE_HZ,
         on_telemetry: Callable[[object], None] | None = None,
+        sync: int = crsf.SYNC_BAY,
     ) -> None:
         self.port = port
         self.baud = baud
         self.period = 1.0 / rate_hz
         self.on_telemetry = on_telemetry
+        self.sync = sync  # first byte of every frame we send (see crsf.SYNC_*)
         self._channels = [crsf.CH_MID] * crsf.NUM_CHANNELS
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -107,7 +109,7 @@ class TxLink:
 
     def send(self, frame: bytes) -> None:
         """Queue a frame to go out between RC frames (one per RC period)."""
-        self._outbox.put(frame)
+        self._outbox.put(crsf.with_sync(frame, self.sync))
 
     def add_listener(self, fn: Callable[[crsf.Frame], None]) -> None:
         """Call fn(frame) for every frame received from the module."""
@@ -129,7 +131,7 @@ class TxLink:
     def _tx_loop(self) -> None:
         next_t = time.perf_counter()
         while not self._stop.is_set():
-            frame = crsf.rc_channels_frame(self.get_channels())
+            frame = crsf.rc_channels_frame(self.get_channels(), self.sync)
             try:
                 self._serial.write(frame)
                 self.frames_sent += 1

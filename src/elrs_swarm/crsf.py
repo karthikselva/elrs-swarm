@@ -69,6 +69,19 @@ def crsf_to_us(val: int) -> float:
     return (val - CH_MID) / 1.6 + 1500
 
 
+# First byte of frames we send. On the module bay a handset uses the module's
+# address (0xEE). On an ELRS module's own USB port the firmware uses its generic
+# CRSF parser, which only starts a frame on 0xC8 (CRSF sync), 0xEA or 0xEC, so
+# frames starting 0xEE are silently dropped there.
+SYNC_BAY = ADDR_TX_MODULE  # 0xEE
+SYNC_USB = ADDR_FLIGHT_CONTROLLER  # 0xC8, the CRSF sync byte
+
+
+def with_sync(frame: bytes, sync: int) -> bytes:
+    """Same frame with a different first byte (the CRC doesn't cover it)."""
+    return bytes([sync]) + frame[1:]
+
+
 def build_frame(frame_type: int, payload: bytes, address: int = ADDR_TX_MODULE) -> bytes:
     body = bytes([frame_type]) + payload
     frame = bytes([address, len(body) + 1]) + body + bytes([crc8(body)])

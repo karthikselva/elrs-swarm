@@ -24,9 +24,9 @@ elrs-swarm ui --port COM4 --baud 460800       # web page: module settings + Bind
 
 `elrs-swarm ui` opens a local page (http://127.0.0.1:8765) that does what the ExpressLRS Lua script does on a handset: it pings the module, reads every setting (packet rate, telemetry ratio, power, switch mode, model match, WiFi...) with the CRSF parameter protocol and shows them as a form. A linked receiver shows up too. The **Bind** button sends the CRSF bind command. While connected, the page streams safe channels (throttle low, CH5/arm low).
 
-Some modules accept CRSF on their own USB port but don't reply there (the Vantac Lite: see [docs/modules.md](docs/modules.md)). Over that port, Bind works but the settings list stays empty. Wire the bay's CRSF pin through a USB-UART adapter ([docs/hardware.md](docs/hardware.md)) to read and change settings.
+`--via usb` (the default) talks to a module's own USB port: 460800 baud, frames start `0xC8`. `--via bay` talks to the bay CRSF pin through a USB-UART adapter: 400000 baud, frames start `0xEE`. Some modules accept commands on their USB port but don't reply there (the Vantac Lite: see [docs/modules.md](docs/modules.md)). Over that port, Bind works but the settings list stays empty. Use `--via bay` ([docs/hardware.md](docs/hardware.md)) to read and change settings. Questions and gotchas: [docs/faq.md](docs/faq.md).
 
-Wiring and module setup: [docs/hardware.md](docs/hardware.md). Our modules: [docs/modules.md](docs/modules.md). Updating firmware: [docs/flashing.md](docs/flashing.md).
+Wiring and module setup: [docs/hardware.md](docs/hardware.md). FAQ: [docs/faq.md](docs/faq.md). Our modules: [docs/modules.md](docs/modules.md). Updating firmware: [docs/flashing.md](docs/flashing.md).
 
 ## From Python
 

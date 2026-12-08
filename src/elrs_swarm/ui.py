@@ -1,7 +1,8 @@
 """Local web UI to configure an ELRS TX module (and a linked receiver).
 
     elrs-swarm ui                     # pick the port in the page
-    elrs-swarm ui --port COM4 --baud 460800
+    elrs-swarm ui --port COM4         # module's own USB port (460800 baud, 0xC8 frames)
+    elrs-swarm ui --port COM5 --via bay   # bay CRSF pin through a USB-UART adapter
 
 Opens http://127.0.0.1:8765. Everything the ExpressLRS Lua script shows
 (packet rate, telemetry ratio, power, model match, WiFi, bind...) is read
@@ -32,6 +33,17 @@ from .params import (CMD_ASK_CONFIRM, CMD_CANCEL, CMD_CLICK, CMD_CONFIRMED, COMM
 log = logging.getLogger(__name__)
 
 BAUDS = [400000, 420000, 460800, 115200, 921600, 1870000]
+VIAS = {"usb": crsf.SYNC_USB, "bay": crsf.SYNC_BAY}
+DEFAULT_BAUD = {"usb": 460800, "bay": 400000}
+
+
+def default_port(ports) -> str | None:
+    """Prefer a USB-serial chip over boards like an Arduino."""
+    for p in ports:
+        d = (p.description or "").lower()
+        if any(k in d for k in ("ch340", "cp210", "ftdi", "ft232", "usb-serial", "uart")):
+            return p.device
+    return ports[0].device if ports else None
 
 
 def safe_channels() -> list[int]:
@@ -101,15 +113,16 @@ class Controller:
 
     # -- connection ----------------------------------------------------------
 
-    def connect(self, port: str, baud: int) -> None:
+    def connect(self, port: str, baud: int, via: str = "usb") -> None:
         self.disconnect()
-        link = TxLink(port, baud)
+        link = TxLink(port, baud, sync=VIAS[via])
         link.set_channels(safe_channels())
         link.open()
         with self._lock:
             self.link = link
             self.client = ParamClient(link)
-        self.say(f"Opened {port} at {baud} baud (streaming safe, disarmed channels)")
+        self.via = via
+        self.say(f"Opened {port} at {baud} baud via {via} (streaming safe, disarmed channels)")
         self.submit("Finding devices", self._discover)
 
     def disconnect(self) -> None:
@@ -131,9 +144,10 @@ class Controller:
             return
         devices = client.ping(wait=1.5)
         if not devices:
-            self.say("No device answered the ping. If this is a module's own USB port, it may "
-                     "accept commands (Bind works) but never answer: wire the CRSF bay pin "
-                     "through a USB-UART adapter to read settings. Otherwise check the baud.")
+            self.say("No device answered the ping. Some modules (e.g. Vantac Lite) accept commands "
+                     "on their own USB port but never answer there: Bind still works, but to read "
+                     "settings wire the bay CRSF pin through a USB-UART adapter (via: bay). "
+                     "Otherwise check the port and baud.")
             return
         for d in devices:
             self.devices[d.address] = {"info": {
@@ -204,8 +218,9 @@ class Controller:
     def _bind(self) -> None:
         if self.client:
             self.client.bind()
-            self.say("Sent bind command. The TX LED should double-blink. Put the receiver in "
-                     "bind mode too (no binding phrase: power-cycle it 3 times).")
+            self.say("Sent bind command; the TX binds for a few seconds. The receiver must already "
+                     "be in bind mode (two quick blinks); its LED goes solid when bound. The TX "
+                     "LED doesn't change.")
 
     # -- API -----------------------------------------------------------------
 
@@ -218,9 +233,13 @@ class Controller:
                 tele = {"rssi": ls.uplink_rssi_1, "lq": ls.uplink_link_quality,
                         "snr": ls.uplink_snr, "tx_power": ls.uplink_tx_power,
                         "age": round(link.telemetry_age, 1)}
+        ports = list(list_ports.comports())
         return {
+            "default_port": default_port(ports),
+            "vias": list(VIAS),
+            "via": getattr(self, "via", None) if link else None,
             "ports": [{"device": p.device, "description": p.description}
-                      for p in list_ports.comports()],
+                      for p in ports],
             "bauds": BAUDS,
             "connected": link is not None,
             "port": link.port if link else None,
@@ -237,7 +256,7 @@ class Controller:
 
     def handle(self, action: str, body: dict) -> None:
         if action == "connect":
-            self.connect(body["port"], int(body["baud"]))
+            self.connect(body["port"], int(body["baud"]), body.get("via", "usb"))
         elif action == "disconnect":
             self.disconnect()
         elif not self.client:
@@ -309,12 +328,12 @@ def make_handler(ctl: Controller):
     return Handler
 
 
-def serve(port: str | None = None, baud: int = 460800, http_port: int = 8765,
-          open_browser: bool = True) -> None:
+def serve(port: str | None = None, baud: int | None = None, http_port: int = 8765,
+          open_browser: bool = True, via: str = "usb") -> None:
     ctl = Controller()
     if port:
         try:
-            ctl.connect(port, baud)
+            ctl.connect(port, baud or DEFAULT_BAUD[via], via)
         except Exception as e:
             ctl.say(f"Could not open {port}: {e}")
     server = ThreadingHTTPServer(("127.0.0.1", http_port), make_handler(ctl))
@@ -383,6 +402,8 @@ PAGE = r"""<!DOCTYPE html>
 <header>
   <h1>ELRS module</h1>
   <label class="inline">Port <select id="port"></select></label>
+  <label class="inline">Via <select id="via">
+    <option value="usb">module USB port</option><option value="bay">bay pin (adapter)</option></select></label>
   <label class="inline">Baud <select id="baud"></select></label>
   <button id="connect" class="primary">Connect</button>
   <button id="refresh">Reload settings</button>
@@ -394,9 +415,10 @@ PAGE = r"""<!DOCTYPE html>
     <h2>Bind</h2>
     <div class="bind">
       <button id="bind" class="primary">Bind</button>
-      <div class="muted">Puts the TX module in bind mode (LED double-blinks). Put the receiver in bind
-        mode as well: with no binding phrase it boots into bind mode, or power-cycle it 3 times.
-        With a binding phrase on both, no binding is needed.</div>
+      <div class="muted">First put the receiver in bind mode (two quick blinks: an unbound receiver
+        boots into it, or power-cycle it 3 times). Then press Bind: the TX sends bind packets for a
+        few seconds and the receiver LED goes solid. The TX LED doesn't change. With the same binding
+        phrase on both, no binding is needed.</div>
     </div>
   </section>
 
@@ -500,16 +522,17 @@ function render() {
   const s = state;
   const port = $('#port'), baud = $('#baud');
   if (document.activeElement !== port) {
-    const cur = port.value || s.port;
+    const cur = port.value || s.port || s.default_port;
     port.replaceChildren(...s.ports.map(p => el('option', {value: p.device, text: `${p.device} – ${p.description}`})));
     if (cur) port.value = cur;
   }
   if (!baud.options.length) {
     s.bauds.forEach(b => baud.append(el('option', {value: b, text: b})));
     baud.value = 460800;
+    $('#via').onchange = e => baud.value = e.target.value === 'usb' ? 460800 : 400000;
   }
-  if (s.connected) { port.value = s.port; baud.value = s.baud; }
-  port.disabled = baud.disabled = s.connected;
+  if (s.connected) { port.value = s.port; baud.value = s.baud; $('#via').value = s.via; }
+  port.disabled = baud.disabled = $('#via').disabled = s.connected;
   $('#connect').textContent = s.connected ? 'Disconnect' : 'Connect';
   $('#refresh').disabled = $('#bind').disabled = !s.connected;
   const c = $('#conn');
@@ -537,7 +560,7 @@ async function poll() {
   try { state = await (await fetch('/api/state')).json(); render(); } catch (e) { }
 }
 $('#connect').onclick = () => state && state.connected ? post('disconnect')
-                         : post('connect', {port: $('#port').value, baud: +$('#baud').value});
+                         : post('connect', {port: $('#port').value, baud: +$('#baud').value, via: $('#via').value});
 $('#refresh').onclick = () => post('refresh');
 $('#bind').onclick = () => post('bind');
 poll(); setInterval(poll, 700);
