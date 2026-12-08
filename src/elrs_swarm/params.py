@@ -131,6 +131,8 @@ class Parameter:
         return TYPE_NAMES.get(self.type, f"type{self.type}")
 
     def display_value(self) -> str:
+        if self.value is None and self.type != COMMAND:
+            return ""
         if self.type == SELECT:
             opt = self.options[self.value] if 0 <= self.value < len(self.options) else "?"
             return opt + self.unit

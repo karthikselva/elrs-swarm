@@ -43,6 +43,12 @@ Changing the first byte to `0xC8` fixed it. The CRC doesn't cover the first byte
 
 On the Vantac Lite, USB and the debug/backpack port share UART0. In 4.1.0, `TXUSBConnector::forwardMessage` only writes replies to USB when those ports are separate, so this module **never answers over USB**. Commands that need no reply work (Bind). Anything that reads back doesn't: the device ping, parameter reads, the link status. To read and change settings, connect a USB-UART adapter to the CRSF pin on the module's bay connector and use `elrs-swarm ui --via bay` (400000 baud, frames start `0xEE`).
 
+## How can the UI change settings if the module never answers?
+
+ELRS numbers its settings in the order the firmware registers them. That order is fixed for a given firmware version and hardware layout, so we worked the IDs out from the 4.1.0 source for the Vantac Lite TX and the BetaFPV Lite RX (`src/elrs_swarm/catalog.py`). For example, Packet Rate = 1, Max Power = 7, Enable Rx WiFi = 17, Bind = 19 on the TX. A write is a PARAMETER_WRITE frame to that ID. The module applies it but can't confirm it, so the UI shows what it last sent. Writes addressed to the receiver (`0xEC`) are forwarded by the TX over the air. **The tables are only right for 4.1.0 on these two targets.** For other firmware or hardware, re-derive them, or use the bay-pin connection, where everything is read live.
+
+Some settings only apply while the receiver is **not** linked (Switch Mode, Link Mode); the firmware ignores them otherwise.
+
 ## Why did the TX LED not change when binding?
 
 In 4.1.0, the bind blink pattern exists only on **receivers** (`devRGB.cpp`, inside `#if defined(TARGET_RX)`). A TX module with no handset shows **one orange blink, then a 1 s pause**, whether or not it's binding. Watch the receiver instead: two quick blinks means waiting to bind, solid means bound and linked.

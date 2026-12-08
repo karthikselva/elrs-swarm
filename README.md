@@ -22,7 +22,13 @@ elrs-swarm ui --port COM4 --baud 460800       # web page: module settings + Bind
 
 ### Module UI
 
-`elrs-swarm ui` opens a local page (http://127.0.0.1:8765) that does what the ExpressLRS Lua script does on a handset: it pings the module, reads every setting (packet rate, telemetry ratio, power, switch mode, model match, WiFi...) with the CRSF parameter protocol and shows them as a form. A linked receiver shows up too. The **Bind** button sends the CRSF bind command. While connected, the page streams safe channels (throttle low, CH5/arm low).
+`elrs-swarm ui` opens a local page (http://127.0.0.1:8765) with:
+
+- **Settings for the TX module and the receiver.** If the module answers, every setting the ExpressLRS Lua script shows is read live with the CRSF parameter protocol (packet rate, telemetry ratio, power, switch mode, model match, VTX admin, WiFi, receiver protocol, bind storage...). If it doesn't answer (the Vantac Lite over USB), the page uses known parameter tables for ELRS 4.1.0 (`catalog.py`) and writes changes blind: they're applied but can't be read back, so the page shows the values it last sent (saved in `~/.elrs-swarm/sent-settings.json`). Receiver settings go through the TX over the air, so the receiver must be bound and powered.
+- **Bind** button (CRSF bind command).
+- **Channel simulator**: sliders for all 16 channels (AETR sticks + AUX). CH5 (arm) is set only by **Arm**, which needs throttle at or below 1050 µs and a "props are off" tick. **KILL** (or Esc) puts every channel back to safe and disarms. So does closing the page, or 1.5 s without contact from it.
+
+On connect, channels start safe: sticks centred, throttle low, CH5 and AUX low.
 
 `--via usb` (the default) talks to a module's own USB port: 460800 baud, frames start `0xC8`. `--via bay` talks to the bay CRSF pin through a USB-UART adapter: 400000 baud, frames start `0xEE`. Some modules accept commands on their USB port but don't reply there (the Vantac Lite: see [docs/modules.md](docs/modules.md)). Over that port, Bind works but the settings list stays empty. Use `--via bay` ([docs/hardware.md](docs/hardware.md)) to read and change settings. Questions and gotchas: [docs/faq.md](docs/faq.md).
 
