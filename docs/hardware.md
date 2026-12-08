@@ -2,7 +2,7 @@
 
 ## Parts
 
-- An ELRS TX module that takes CRSF on its external-module pin: a JR- or nano-bay module (e.g. RadioMaster Ranger, BetaFPV Micro/Nano TX), powered on its own.
+- An ELRS TX module that takes CRSF on its external-module pin: a JR-, Lite- or nano-bay module (e.g. RadioMaster Ranger, BetaFPV Micro/Nano TX, FrSky Vantac Lite), powered on its own. See [modules.md](modules.md) for the modules we have.
 - A USB-UART adapter that can run at 400000 baud: CP2102, CH340 or FT232, at 3.3 V logic.
 - A drone with an ELRS receiver on a Betaflight or INAV flight controller (serial RX, CRSF).
 
@@ -23,7 +23,7 @@ Check pin 3 for continuity with the antenna connector shell before powering up. 
 
 ## Module and receiver setup
 
-- Flash the TX and RX with the same ELRS major version and binding phrase.
+- Flash the TX and RX with the same ELRS major version and binding phrase. See [flashing.md](flashing.md).
 - On the TX module (WiFi page or Lua): packet rate 250 Hz to start, power 25–100 mW for bench tests.
 - If 400000 baud doesn't link, try `--baud 115200` or `--baud 921600`. ELRS auto-detects the baud on the external-module port.
 - Flight controller: Ports tab → Serial RX on the receiver's UART. Receiver → CRSF. Modes → ARM on AUX1, high range.

@@ -19,7 +19,7 @@ elrs-swarm monitor --port COM5                # disarmed, centre sticks, prints 
 elrs-swarm bench --port COM5 --channel 1      # sweeps CH1 while disarmed: watch Betaflight's Receiver tab
 ```
 
-Wiring and module setup: [docs/hardware.md](docs/hardware.md).
+Wiring and module setup: [docs/hardware.md](docs/hardware.md). Our modules: [docs/modules.md](docs/modules.md). Updating firmware: [docs/flashing.md](docs/flashing.md).
 
 ## From Python
 

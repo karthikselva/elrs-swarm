@@ -1,0 +1,51 @@
+# Flashing ExpressLRS on a TX module
+
+How to update a TX module to the latest ExpressLRS from the command line, with no handset. The example is the [Vantac Lite](modules.md#frsky-vantac-lite-24-ghz-elrs-tx-a-friends-module).
+
+Latest stable release as of 2026-12-08: **ExpressLRS 4.1.0** (released 2026-07-17). Check [GitHub releases](https://github.com/ExpressLRS/ExpressLRS/releases) for a newer one.
+
+## Before you start
+
+- **Major versions must match.** A TX on 4.x only links with receivers on 4.x. Plan to flash the drone's receiver to 4.1.0 as well.
+- Use the binding phrase you will use on the receiver. The flash writes it into the firmware. If you leave it out, bind with the button or Lua instead.
+- 2.4 GHz builds come in two variants: FCC (the default) and LBT (EU, `--lbt`). India uses FCC.
+
+## Option A: command line over USB (what we use)
+
+ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.py` in the ExpressLRS source tree patches the target, binding phrase and options into the image, then flashes it with esptool.
+
+1. Get the 4.1.0 source and the prebuilt firmware:
+
+   ```bash
+   git clone --depth 1 --branch 4.1.0 https://github.com/ExpressLRS/ExpressLRS.git elrs-4.1.0
+   # Prebuilt images: commit a9d4a9cb5b5687c4c9d7e9e7fbdf44ad93651da6 (from https://artifactory.expresslrs.org/ExpressLRS/index.json)
+   curl -LO https://artifactory.expresslrs.org/ExpressLRS/a9d4a9cb5b5687c4c9d7e9e7fbdf44ad93651da6/firmware.zip
+   unzip firmware.zip -d fw-4.1.0
+   pip install pyserial esptool jmespath
+   ```
+
+2. Connect the module to the PC with **USB-C only**: no battery, not in a radio. Find its COM port with `elrs-swarm ports`. The ESP32 enumerates as a CP210x or CH340 serial port.
+
+3. Flash:
+
+   ```bash
+   python elrs-4.1.0/src/python/binary_configurator.py \
+       --dir fw-4.1.0 \
+       --tx --target vantac.tx_2400.lite \
+       --flash uart --port COMx \
+       --phrase "your binding phrase"
+   ```
+
+   `--target` is `vendor.band.device` from `hardware/targets.json` in the firmware bundle. Leave it out to pick from a menu. The script `cd`s into `--dir` and reads `FCC/` or `LBT/` from there, so don't also pass `--fdir`. If the bootloader won't start, hold the module's boot button while plugging in USB.
+
+4. Check: power the module and open its WiFi page (SSID `ExpressLRS TX`, http://10.0.0.1). The page shows the version, and the target should read Vantac Lite. Record the version in [modules.md](modules.md).
+
+## Option B: GUI
+
+- [ExpressLRS Configurator](https://github.com/ExpressLRS/ExpressLRS-Configurator/releases): Device Category *Vantac 2.4 GHz*, Device *Vantac Lite 2.4GHz TX*, method *UART*, version 4.1.0.
+- WiFi: for an older module, download the firmware file from the Configurator (method *WiFi*), start the module's WiFi (Lua menu or wait for auto-WiFi), browse to http://10.0.0.1 and upload the file. If the module is on 3.x, flash over UART: WiFi updates across major versions can refuse or need `--force`.
+
+## After flashing
+
+- Set packet rate 250 Hz and power 25–100 mW for bench tests (see [hardware.md](hardware.md)).
+- Flash the receiver to the same version and binding phrase.
