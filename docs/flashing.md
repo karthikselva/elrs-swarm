@@ -72,6 +72,7 @@ python elrs-4.1.0/src/python/binary_configurator.py \
 ```
 
 - Leave out `--tx`: that tells the script it's a receiver.
+- Our BetaFPV Lite RX: `--target betafpv.rx_2400.lite`.
 - Find `<vendor>.rx_2400.<device>` by matching the page's target name against `product_name` in `fw-4.1.0/firmware/hardware/targets.json`, or leave out `--target` to pick from a menu.
 - Add `--phrase "..."` only if the TX has the same phrase. Our Vantac TX has none yet, so bind with the button or Lua.
 - The script uploads with `curl` to `http://10.0.0.1/update`. ESP8285 receivers get a gzipped image (`firmware.bin.gz`), which the script makes itself.
