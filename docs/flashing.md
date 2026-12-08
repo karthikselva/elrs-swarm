@@ -21,7 +21,7 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
    # Prebuilt images: commit a9d4a9cb5b5687c4c9d7e9e7fbdf44ad93651da6 (from https://artifactory.expresslrs.org/ExpressLRS/index.json)
    curl -LO https://artifactory.expresslrs.org/ExpressLRS/a9d4a9cb5b5687c4c9d7e9e7fbdf44ad93651da6/firmware.zip
    unzip firmware.zip -d fw-4.1.0      # unpacks to fw-4.1.0/firmware/{FCC,LBT,hardware}
-   pip install pyserial esptool jmespath
+   pip install pyserial jmespath
    ```
 
 2. Connect the module to the PC with **USB-C only**: no battery, not in a radio. Find its COM port with `elrs-swarm ports`. The ESP32 enumerates as a CP210x or CH340 serial port.
@@ -29,16 +29,16 @@ ExpressLRS publishes prebuilt firmware for every release. `binary_configurator.p
 3. Flash:
 
    ```bash
-   python elrs-4.1.0/src/python/binary_configurator.py \
+   PYTHONPATH=elrs-4.1.0/src/python/external/esptool \n   python elrs-4.1.0/src/python/binary_configurator.py \
        --dir fw-4.1.0/firmware \
        --tx --target vantac.tx_2400.lite \
        --flash uart --port COMx \
        --phrase "your binding phrase"
    ```
 
-   `--target` is `vendor.band.device` from `hardware/targets.json` in the firmware bundle. Leave it out to pick from a menu. The script `cd`s into `--dir` and reads `FCC/` or `LBT/` from there, so don't also pass `--fdir`. If the bootloader won't start, hold the module's boot button while plugging in USB.
+   `--target` is `vendor.band.device` from `hardware/targets.json` in the firmware bundle. Leave it out to pick from a menu. The script `cd`s into `--dir` and reads `FCC/` or `LBT/` from there, so don't also pass `--fdir`. `PYTHONPATH` makes the script use its bundled esptool. If a pip-installed esptool (5.x) is found first, it fails with `ImportError: cannot import name 'make_image'`. If the bootloader won't start, hold the module's boot button while plugging in USB.
 
-4. Check: power the module and open its WiFi page (SSID `ExpressLRS TX`, http://10.0.0.1). The page shows the version, and the target should read Vantac Lite. Record the version in [modules.md](modules.md).
+4. Check: esptool should end with `Hash of data verified.` On reboot, the serial log at 115200 baud says `/littlefs/options.json does not exist` the first time. That's normal and isn't an error. To see the version, power the module and open its WiFi page (SSID `ExpressLRS TX`, http://10.0.0.1). The page shows the version, and the target should read Vantac Lite. Record the version in [modules.md](modules.md).
 
 ## Option B: GUI
 

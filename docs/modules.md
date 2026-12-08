@@ -20,7 +20,7 @@ Product page: [Quadkart listing](https://www.quadkart.in/frsky-vantac-2-4ghz-exp
 | ELRS target | `Vantac Lite 2.4GHz TX` (vendor `vantac`, `tx_2400/lite`); firmware image `Unified_ESP32_2400_TX`; hardware layout `Vantac Lite.json` |
 | Upload methods | `uart` (USB-C) or `wifi` |
 | Firmware on arrival | Unknown and probably old: the module has been in storage. Record the version here after flashing. |
-| Firmware now | Not flashed yet. Target: **ExpressLRS 4.1.0** (see [flashing.md](flashing.md)) |
+| Firmware now | **ExpressLRS 4.1.0**, FCC, flashed 2026-12-08 over USB-C (shows up as a CH340 on COM4), no binding phrase set yet (see [flashing.md](flashing.md)) |
 
 Notes:
 
